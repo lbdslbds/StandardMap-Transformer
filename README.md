@@ -1,46 +1,49 @@
 # StandardMap-Transformer
-Transformer 模型预测Chirikov标准映射系统轨迹 
 
-本项目使用基于Transformer的深度学习模型来预测标准映射（Standard Map）系统的轨迹演化。标准映射是一个重要的混沌系统模型，常用于研究哈密顿系统中的混沌现象。
+用 Chirikov 标准映射生成轨迹，观察模型如何预测下一步，以及误差如何随连续预测累积。
+
+| 想做什么 | 从哪里开始 | 运行目录 |
+| --- | --- | --- |
+| 训练一个 Transformer，查看训练曲线、相空间和预测轨迹 | [原版安装与运行](#安装) · [示例图](#结果展示) | 仓库根目录 |
+| 比较 12 种预测方法，复算实验结果或查看离线报告 | [多模型研究](research/README.md) · [快速开始](research/README.md#快速开始) · [复算方法](research/docs/reproduce.md) | `research/` |
+
+两套实验各有自己的 `standard_map_transformer.py` 和 `requirements.txt`，请在对应目录使用独立的 Python 环境。原版直接输入 `(I, θ)`，按滑动窗口随机划分训练集和验证集。研究项目用正余弦表示周期状态，按整条轨迹划分数据。两套实验的误差定义也有差异，分数不能直接比较。
 
 ## 项目概述
 
-本项目包含以下主要功能：
-
-1. 生成标准映射系统的模拟数据
-2. 使用Transformer模型学习系统动力学
-3. 评估模型在单步和多步预测上的表现
-4. 可视化预测结果与真实轨迹的对比
+标准映射常用于研究哈密顿系统中的混沌现象。下文介绍根目录的原版实验。它用一个 Transformer 学习系统动力学，在新生成的轨迹上评估单步和多步预测，并绘制真实轨迹与预测轨迹的对比图。
 
 ## 安装
 
-1. 克隆本仓库：
+克隆仓库，在根目录为原版创建虚拟环境。建议使用 Python 3.12。
+
 ```bash
 git clone https://github.com/lbdslbds/StandardMap-Transformer.git
 cd StandardMap-Transformer
+python -m venv .venv
 ```
 
-2. 安装依赖：
+在 Windows PowerShell 中执行 `.\.venv\Scripts\Activate.ps1`，在 Linux 中执行 `source .venv/bin/activate`。激活环境后安装依赖，原版的 `requirements.txt` 指定了 PyTorch 2.6.0 的 CUDA 12.6 构建。
+
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu126
 ```
 
 ## 使用方法
 
-直接运行主脚本：
+在仓库根目录运行主脚本。
+
 ```bash
 python standard_map_transformer.py
 ```
 
-脚本将自动执行以下流程：
-1. 生成训练数据
-2. 训练Transformer模型
-3. 评估模型性能
-4. 显示可视化结果
+脚本会生成训练数据，训练 Transformer，评估预测误差并显示图表。
+
+只想查看标准映射的相空间时，运行 `python visualize_standard_map.py` 即可，无需训练模型。
 
 ## 主要参数配置
 
-可以在代码中修改以下关键参数：
+可在 `standard_map_transformer.py` 中调整混沌参数、网络结构和训练设置。
 
 ```python
 # 混沌参数
@@ -61,47 +64,34 @@ BATCH_SIZE = 128    # 批量大小
 
 ## 项目结构
 
-- `standard_map_transformer.py`: 主脚本，包含数据生成、模型定义、训练和评估的全部代码
-- `visualize_standard_map.py`: 轨迹可视化脚本
-- `README.md`: 项目说明文件
-- `requirements.txt`: 依赖包列表
+- [standard_map_transformer.py](standard_map_transformer.py) 包含原版的数据生成、模型定义、训练和评估代码。
+- [visualize_standard_map.py](visualize_standard_map.py) 独立绘制相空间轨迹。
+- [requirements.txt](requirements.txt) 列出原版的依赖及其版本。
+- [research/](research/README.md) 包含多模型实验的代码、依赖、数据、测试和研究报告。
 
 ## 结果展示
 
-脚本运行后会生成多张可视化图表，包括：
+图中依次展示初始训练数据的分布与样例轨迹、训练与验证损失、单条轨迹在相空间和时间序列上的预测结果，以及预测误差随时间的变化。
 
-1. 初始训练数据的分布和轨迹示例
-2. 训练和验证损失曲线
-3. 单条轨迹的预测对比（相位空间和时间序列）
-4. 预测误差随时间的变化
 ![初始数据](https://github.com/user-attachments/assets/2567430a-409f-4ac6-9117-b395958ea60b)
-![loss](https://github.com/user-attachments/assets/4ac9f97b-b51a-4bde-a88b-34da133f6f60)
+![训练与验证损失](https://github.com/user-attachments/assets/4ac9f97b-b51a-4bde-a88b-34da133f6f60)
 ![预测结果](https://github.com/user-attachments/assets/a3b568d9-5794-4b69-9889-1b05b942a143)
 
-轨迹可视化:
-![Figure_2](https://github.com/user-attachments/assets/6b8a4e2e-cb20-4949-8047-0d554b056da7)
+### 相空间轨迹
+
+![标准映射的相空间轨迹](https://github.com/user-attachments/assets/6b8a4e2e-cb20-4949-8047-0d554b056da7)
 
 ## 性能指标
 
-模型评估包括：
-
-1. 单步预测的MSE误差
-2. 多步预测的RMSE和相关系数
-   - 对I（作用量）和θ（角度）分别评估
-   - 考虑角度周期性（模2π）
-
+原版用均方误差（MSE）评估单步预测。多步预测分别报告作用量 I 和角度 θ 的均方根误差（RMSE）及 Pearson 相关系数。计算角度误差时考虑 2π 周期。
 
 ## 扩展应用
 
-本项目代码可以扩展用于：
-
-1. 研究不同K值下的预测难度
-2. 比较不同神经网络架构的性能
-3. 探索长期预测的可行性
+可以修改原版的 K 值，观察混沌程度如何影响预测难度。要比较多种架构或评估长期预测，参见 [多模型对比](research/docs/benchmark.md) 和 [K 扫描与 500 步预测](research/docs/dynamics.md)。
 
 ## 贡献
 
-欢迎提交issue或pull request来改进本项目。
+欢迎提交 issue 或 pull request，请注明涉及原版实验还是 `research/`。
 
 ## 许可证
 

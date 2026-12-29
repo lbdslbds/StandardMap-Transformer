@@ -1,0 +1,35 @@
+.venv*/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.ruff_cache/
+.pytest_cache/
+/results/
+/research/results/
+
+# Local configuration, credentials and editor state
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+*.p12
+*.pfx
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Private experiment outputs and local distribution bundles
+*.log
+*.progress
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.whl
+*.zip

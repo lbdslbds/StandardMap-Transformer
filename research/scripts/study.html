@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>标准映射 · 模型选择与预测难度</title>
+<style>
+:root{color-scheme:light dark;--base:#f4f6f7;--panel:white;--ink:#1c3143;--sub:#53677a;
+--line:#dae3e8;--key:#006458;--focus:#004f97;--speed:#ab480e}
+@media(prefers-color-scheme:dark){
+  :root{--base:#10171d;--panel:#19242d;--ink:#f3f7fb;--sub:#b0c1d1;--line:#394952;
+  --key:#79dacc;--focus:#acd6ff;--speed:#ffb776}
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+.sr-only:not(:focus-within,:active){position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;margin:-1px;padding:0;white-space:nowrap;border:0}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.skip:focus{position:fixed;top:8px;left:8px;padding:8px 15px;z-index:5;background:var(--panel)}
+body{margin:0;background:var(--base);color:var(--ink);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1280px,95%);margin:28px auto 42px}h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,32px);letter-spacing:.02em}h2{font-size:19px}
+header,.row,nav,#controls,#pairInputs{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+header,.row{justify-content:space-between}header{margin-bottom:18px}
+a{color:var(--focus);text-underline-offset:3px}small,.muted{color:var(--sub);font-size:14px}
+button,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:7px;cursor:pointer;padding:7px 13px}
+nav{gap:6px;margin-bottom:15px}nav button{padding-inline:10px}nav button[aria-pressed=true]{background:var(--key);color:var(--panel);border-color:var(--key);font-weight:650}
+section{padding:20px 24px;background:var(--panel);border-radius:12px;border:1px solid var(--line);margin:12px 0}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--sub);gap:5px;max-width:100%}
+select{font-size:15px;color:var(--ink);max-width:100%;padding-right:24px}
+#controls,#pairInputs{margin:13px 0 16px;align-items:flex-end}
+.wrap{overflow:auto;margin:16px 0 10px;max-block-size:78vh;scroll-padding-inline-start:11rem;scroll-padding-block-start:4rem}
+table{width:100%;white-space:nowrap;border-collapse:separate;border-spacing:0 3px;font-size:14px}
+thead{position:sticky;inset-block-start:0;z-index:2;background:var(--panel)}
+td,th{text-align:right;padding:9px 12px}th{font-weight:500;color:var(--sub);font-size:13px}
+th:has(>button){padding:0}
+th button{width:100%;min-inline-size:24px;min-block-size:40px;text-align:right;border:0;padding:10px 12px;background:none;font-weight:500}
+th button:focus-visible{outline-offset:-3px}
+th[aria-sort=ascending] .arrow::before{content:" ↑"}
+th[aria-sort=descending] .arrow::before{content:" ↓"}
+th button:hover{color:var(--key);text-decoration:underline}
+th[aria-sort] button{font-weight:bold;color:var(--key)}
+tbody th{font-weight:600;color:var(--ink);font-size:14px}
+tr>:first-child{text-align:left;position:sticky;left:0;background:var(--panel);z-index:1}
+td{border-bottom:1px solid var(--line)}td.best{font-weight:bold;color:var(--key)}
+td small{font-size:12px}tbody tr:hover th,tbody tr:hover td{box-shadow:inset 0 -2px var(--key)}
+#legend{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--sub)}
+#legend i{display:block;width:84px;height:9px;background:linear-gradient(90deg,var(--panel),color-mix(in srgb,var(--key) 30%,var(--panel)))}
+#legend[hidden]{display:none}
+#explain,#pairText{margin-top:10px;max-width:1000px}
+#pairText{font-weight:600;color:var(--key)}
+#unit{margin-top:5px;color:var(--sub);font-size:14px}
+#comparison{margin-top:18px;container-type:inline-size}
+.rank-layout{display:grid;gap:22px;align-items:center;border-block:1px solid var(--line);padding:14px 0}
+.rank-layout.with-summary{grid-template-columns:minmax(0,1fr) minmax(240px,29%)}
+.rank-layout figure{min-width:0;margin:0}
+.rank-layout figcaption{display:flex;gap:6px 22px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--sub);margin:0 0 10px}
+.key-quality,.key-speed{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.key-quality{color:var(--key)}.key-speed{color:var(--speed)}
+.key-quality::before,.key-speed::before,.quality-mark,.speed-mark{box-sizing:border-box;display:inline-block;width:10px;height:10px}
+.key-quality::before,.key-speed::before{content:"";margin-left:2px}
+.key-quality::before,.quality-mark{border-radius:50%;background:var(--key);border:1px solid var(--panel)}
+.key-speed::before,.speed-mark{border:2px solid var(--speed);background:var(--panel);transform:rotate(45deg);width:9px;height:9px}
+.rank-row{display:grid;grid-template-columns:9.8em minmax(0,1fr) 4.2em;gap:15px;align-items:center;font-size:14px}
+.rank-row strong{font-size:14px;color:var(--key);text-align:right}
+.rank-track{position:relative;height:33px;background:linear-gradient(to right,var(--line) 1px,transparent 1px) 0 0 / 25% 100%;border-inline-end:1px solid var(--line)}
+.rank-track::before{content:"";position:absolute;inset:0 auto 0 50%;border-left:1px dashed var(--sub)}
+.rank-track::after{content:"";position:absolute;inset:50% 0 auto;border-top:1px dotted var(--line);z-index:-1}
+.whisker,.quality-mark,.speed-mark{position:absolute;top:calc(50% - 4px)}
+.whisker{transform:translateY(-50%);border-top:3px solid var(--key);opacity:.72}
+.quality-mark{height:12px;width:12px;transform:translate(-50%,-50%)}
+.speed-mark{top:calc(50% + 6px);transform:translate(-50%,-50%) rotate(45deg)}
+.rank-axis{color:var(--sub);margin:2px 0 4px}.rank-axis>*{font-size:12px}
+.rank-ticks{position:relative;height:20px;border-inline-end:1px solid transparent}.rank-ticks span{position:absolute;transform:translateX(-50%)}
+.supplement{padding:14px 16px;border-radius:8px;background:var(--base);font-size:13px;color:var(--sub)}
+.supplement h3{font-size:14px;color:var(--ink);margin:0}
+.supplement strong{display:block;color:var(--ink);font-size:25px;line-height:1.4}
+.supplement p{margin:4px 0 7px}
+@container (width < 830px){.rank-layout.with-summary{grid-template-columns:1fr;gap:12px}}
+@container (width < 500px){
+  .rank-row{grid-template-columns:minmax(0,1fr) 4em;gap:0 6px}
+  .rank-row .rank-track{grid-area:2/1/3/-1;margin:0 11px}
+  .rank-axis>:first-child,.rank-axis>:last-child{display:none}
+  .rank-ticks{grid-column:1/-1;margin:0 11px}
+}
+@media(forced-colors:active){.quality-mark,.key-quality::before{border-color:CanvasText}.whisker{opacity:1}}
+footer{display:flex;gap:14px;flex-wrap:wrap;color:var(--sub);font-size:13px;margin-top:15px}
+@media(max-width:640px){main{margin-top:14px}section{padding:14px 11px}td,th{padding:8px}button,select{min-height:42px;font-size:14px}
+th button{font-size:13px}header,.row{gap:7px}#controls{gap:8px}}
+</style>
+</head>
+<body>
+<main>
+<a class="sr-only skip" href="#title">跳至当前实验</a>
+<header><div><h1>标准映射 · 预测性能与计算成本</h1>
+<p class="muted">比较不同训练预算、扰动强度和预测长度下的模型表现</p></div>
+<a href="report.html">查看逐步误差曲线 ↗</a></header>
+<noscript>
+<style>.interactive,#tabs,footer,.skip{display:none}</style>
+<section>
+<h2>标准映射上的名次能否迁移</h2>
+<p>比较 9 种网络在 8 秒内的单步预测。按三档 K 的平均名次计算与各目标的 Spearman 相关，再对目标取平均。速度对照仅按源任务完成 16 轮所需时间排序。</p>
+<div class="wrap" role="region" tabindex="0" aria-labelledby="staticTitle">
+<table>
+<caption id="staticTitle">预先约定的两项主检验</caption>
+<thead><tr><th scope="col">任务组</th><th scope="col">预测成绩 ρ</th><th scope="col">训练速度 ρ</th><th scope="col">双侧置换 p</th></tr></thead>
+<tbody>__PRIMARY__</tbody>
+</table>
+</div>
+<p>点击任务组下载结果。启用 JavaScript 后可切换指标、预算和架构，或直接查阅<a href="README.md">全部数据索引</a>。</p>
+</section>
+</noscript>
+<nav id="tabs" aria-label="选择实验"></nav>
+<section class="interactive">
+<div class="row"><h2 id="title" tabindex="-1"></h2><div id="legend">列内靠后<i></i>列内靠前</div></div>
+<div id="controls"></div>
+<p id="unit" aria-live="polite"></p>
+<div id="comparison" hidden></div>
+<div class="wrap" role="region" aria-labelledby="tableCaption" tabindex="0">
+<table id="table" aria-describedby="unit"><caption class="sr-only" id="tableCaption"></caption><thead></thead><tbody></tbody></table>
+</div>
+<p role="status" class="sr-only" id="sortStatus"></p>
+<p class="muted" id="explain"></p>
+</section>
+<section id="pair" hidden>
+<h2>同一预算下的配对比较</h2>
+<div id="pairInputs"></div>
+<p id="pairText" aria-live="polite"></p>
+<p class="muted">负差值表示左侧模型的 50 步 RMSE 较低。以配对种子做双侧精确符号检验。默认设置下每次测量的 540 对比较一起做 Holm 校正，按时限调参后的 405 对另行校正。</p>
+</section>
+<footer><span>数据来自本项目实测</span><a id="file" href="#">下载当前表格的源数据</a><a id="extraFile" href="#" hidden>下载三个新增系统的数据</a><span>点击列名排序，宽表可左右滚动。</span></footer>
+</main>
+<script type="application/json" id="studyData">__DATA__</script>
+<script>
+"use strict";
+const $ = id=>document.getElementById(id);
+const data = JSON.parse($("studyData").textContent);
+const policies={standard_map:"标准映射前三",fast:"首次计时最快三种",random:"随机三种",random_capped:"乘加受限随机三种",all:"全部十种"};
+const label = m=>m==="train_mean"?"训练均值":data.labels[m] || policies[m] || m;
+const names = Object.keys(data.labels);
+const models = names.filter(m=>!["drift","persistence"].includes(m));
+const adjustable = models.filter(m=>m!=="linear");
+const maps = {harper:"Kicked Harper",cat:"Arnold 猫映射",lorenz63:"Lorenz-63",henon:"Hénon",rossler:"Rössler",mackey_glass:"Mackey–Glass"};
+const metrics = [["rollout_rmse","全程 RMSE"],["valid_steps","有效步数"],["one_step_mse","单步 MSE"]];
+const K = [[0.2,"0.2"],[1.5,"1.5"],[5,"5"]];
+const pages = {time:"训练预算",scale:"参数量与数据量",picked:"单独选配置",preferences:"输入长度与学习率",cost:"硬件实测",deployment:"按精度估成本",difficulty:"K 与难度",long:"长期预测",transfer:"跨系统排名",prospective:"前瞻选型检验",observed:"真实观测"};
+const state={page:"time",k:1.5,cap:"8s",epochs:16,metric:"rollout_rmse",threshold:0.3,profile:"width64",mode:"single",left:"ssm",right:"transformer",workload:"xpu/128/12800"};
+const dec = (x,n=4)=>x===null||x===undefined?"—":x!==0&&Math.abs(x)<.001?x.toExponential(2):x.toFixed(n);
+const int = n=>n.toLocaleString("zh-CN");
+const percent = x=>(100*x).toFixed(2)+"%";
+function node(tag,content) {
+  const el=document.createElement(tag);
+  if(content!==undefined) el.textContent=content;
+  return el;
+}
+function control(key,caption,items,container=$("controls"),onChange=render) {
+  const field=node("label",caption),select=node("select");
+  select.id=key;
+  field.htmlFor=key;
+  if(!items.some(([value])=>value===state[key])) state[key]=items[0][0];
+  items.forEach(([value,title])=>select.add(new Option(title,String(value))));
+  select.value=String(state[key]);
+  select.onchange=()=>{
+    state[key]=items[select.selectedIndex][0];
+    onChange();
+    $(key)?.focus({preventScroll:true});
+  };
+  field.append(select);
+  container.append(field);
+}
+function sortBy(button){
+  const th=button.closest("th"),index=th.cellIndex;
+  const dir=th.getAttribute("aria-sort")==="ascending"?-1:1;
+  const grid=$("table"),body=grid.tBodies[0];
+  for(const header of grid.tHead.rows[0].cells)header.removeAttribute("aria-sort");
+  th.setAttribute("aria-sort",dir===1?"ascending":"descending");
+  const rows=Array.from(body.rows).sort((a,b)=>{
+    const x=a.cells[index].dataset.value,y=b.cells[index].dataset.value;
+    if(x==null)return y==null?0:1;
+    return y==null?-1:(Number(x)-Number(y))*dir;
+  });
+  for(const tr of rows){
+    if(body.moveBefore)body.moveBefore(tr,null);
+    else body.append(tr);
+  }
+  $("sortStatus").textContent="按"+button.textContent+(dir===1?"升序":"降序")+"排列，共 "+rows.length+" 行。";
+}
+const invokers="commandForElement" in HTMLButtonElement.prototype && "CommandEvent" in window;
+$("table").addEventListener("command",event=>{
+  if(event.command==="--sort")sortBy(event.source);
+});
+function table(title,rows,cols,defaultColumn,description,note,file){
+  $("title").textContent=title;
+  $("tableCaption").textContent=title;
+  $("sortStatus").textContent="";
+  $("unit").textContent=description;
+  $("explain").textContent=note;
+  $("file").href=file+".csv";
+  $("file").download=file+".csv";
+  const twoFiles=["transfer_ranks","transfer"].includes(file);
+  const related={observed:["observed_controls","下载无需训练的对照"],observed_policies:["observed_choices","下载逐次决策"],deployment:["deployment_seeds","下载逐折测试记录"],deployment_plans:["deployment_latency","下载各轮计时的选型记录"]}[file];
+  $("extraFile").hidden=!twoFiles&&!related;
+  $("file").textContent=twoFiles?"下载前三个系统的数据":"下载当前表格的源数据";
+  $("extraFile").textContent=related?related[1]:"下载三个新增系统的数据";
+  if(twoFiles||related)$("extraFile").href=$("extraFile").download=(related?related[0]:"prospective_"+file)+".csv";
+  const order={col:defaultColumn,dir:cols[defaultColumn].high?-1:1};
+  const sorted=[...rows].sort((a,b)=>{
+    const x=a.vals[order.col],y=b.vals[order.col];
+    if(x==null)return y==null?0:1;
+    if(y==null)return -1;
+    return (x-y)*order.dir;
+  });
+  const head=node("tr");
+  const firstColumn=["transfer","compute_transfer_correlations","observed_correlations"].includes(file)?"目标系统":["prospective_policies","observed_policies"].includes(file)?"选型策略":"模型";
+  const first=node("th",firstColumn);
+  first.scope="col";head.append(first);
+  const ranges=cols.map((c,i)=>{
+    const values=rows.map(r=>r.vals[i]).filter(x=>x!=null);
+    const th=node("th");
+    th.scope="col";
+    const btn=node("button",c.title);
+    btn.type="button";
+    btn.setAttribute("aria-description","可排序");
+    btn.setAttribute("commandfor","table");
+    btn.setAttribute("command","--sort");
+    const arrow=node("span");
+    arrow.setAttribute("aria-hidden","true");arrow.className="arrow";btn.append(arrow);
+    if(i===order.col)th.setAttribute("aria-sort",order.dir===1?"ascending":"descending");
+    if(!invokers)btn.addEventListener("click",()=>sortBy(btn));
+    th.append(btn);head.append(th);
+    return values;
+  });
+  $("legend").hidden=!cols.some(c=>c.color);
+  const body=node("tbody");
+  for (const row of sorted) {
+    const tr=node("tr"),name=node("th",label(row.name));
+    name.scope="row";tr.append(name);
+    cols.forEach((c,i)=>{
+      const value=row.vals[i];
+      const cell=node("td",value==null?"—":(c.fmt||dec)(value));
+      if(value!=null)cell.dataset.value=String(Number(value));
+      if(value!=null && c.color){
+        const rank=ranges[i].filter(x=>c.high?x>value:x<value).length;
+        const strength=1-rank/Math.max(1,ranges[i].length-1);
+        cell.style.backgroundColor="color-mix(in srgb,var(--key) "+Math.round(strength*24)+"%,var(--panel))";
+        if(rank===0)cell.classList.add("best");
+      }
+      tr.append(cell);
+    });
+    body.append(tr);
+  }
+  $("table").tHead.replaceChildren(head);
+  $("table").tBodies[0].replaceWith(body);
+}
+const column = (title, high=false,fmt=dec,color=true)=>({title,high,fmt,color});
+const values = (rows,fields)=>rows.map(r=>({name:r.model,vals:fields.map(k=>r[k])}));
+const higher = m=>["valid_steps","valid_through_horizon","block_cosine"].includes(m);
+const measure = m=>m==="valid_steps"?v=>dec(v,2):m==="valid_through_horizon"?percent:dec;
+function compare(){
+  const container=$("pairInputs");
+  container.replaceChildren();
+  control("left","左侧模型",models.map(m=>[m,label(m)]),container,compare);
+  control("right","右侧模型",models.filter(m=>m!==state.left).map(m=>[m,label(m)]),container,compare);
+  const tuned=state.page==="preferences";
+  const tests=tuned?data.timed_search_pairwise:data[state.session+"timed_pairwise"];
+  const cap=tuned?state.preferenceBudget:state.cap;
+  const r=tests.find(r=>r.budget===cap&&r.k===state.k&&[r.model,r.reference].includes(state.left)&&[r.model,r.reference].includes(state.right));
+  if(!r){$("pairText").textContent="此条件没有足够的配对数据。";return;}
+  const normal=r.model===state.left;
+  const delta=normal?r.rmse_delta:-r.rmse_delta;
+  $("pairText").textContent=label(state.left)+" 相对 "+label(state.right)+" 的平均差为 "+(delta>0?"+":"")+dec(delta)
+    +" 弧度。"+(normal?r.wins:r.losses)+" 胜，"+(normal?r.losses:r.wins)+" 负，"+r.ties+" 平。校正后 p = "+dec(r.p_holm)+ "。";
+}
+function transferView(){
+  control("transferBudget","架构和预算",[["8s","参数配平 · 8 秒"],["4s","参数配平 · 4 秒"],["16ep","参数配平 · 16 轮"],["width","统一宽度 64 · 16 轮"]]);
+  const cap=state.transferBudget, matched=cap!=="width";
+  const modes=[["relation","各系统的排名相关"],["positions","逐模型名次"]];
+  if(matched)modes.push(["scores","单个任务的成绩与成本"]);
+  control("transferMode","查看",modes);
+  if(matched)control("pool","架构范围",[[9,"9 种可调规模网络"],[10,"含线性模型的 10 种方法"]]);
+  const pool=matched&&state.pool===9?adjustable:models;
+  if(state.transferMode==="scores"){
+    control("transferTask","任务",[
+      ["standard_02","标准映射 K＝0.2"],["standard_15","标准映射 K＝1.5"],["standard_50","标准映射 K＝5"],
+      ...Object.entries(maps)
+    ]);
+    const task=state.transferTask;
+    const valid=data.compute_transfer.filter(r=>r.task===task&&r.budget===cap&&pool.includes(r.model));
+    const count=valid[0]?.runs??0;
+    const unit=["standard_02","standard_15","standard_50","harper","cat"].includes(task)?"弧度":"各坐标训练集标准差";
+    table("相近参数量下的训练结果",values(valid,["one_step_mse_mean","rollout_rmse_mean","valid_steps_mean","parameters","updates_mean","elapsed_mean","train_forward_gmacs_mean","path_peak_mib_mean"]),
+      [column("单步 MSE"),column("50 步 RMSE"),column("有效步数",true,v=>dec(v,2)),column("参数量",false,int,false),column("更新次数",false,v=>dec(v,1),false),column("已用秒数",false,v=>dec(v,2),false),column("前向 GMAC",false,v=>dec(v,2),false),column("全程峰值 MiB",false,v=>dec(v,2),false)],0,
+      count+" / 12 个共同种子 · XPU · RMSE 单位为"+unit+"，单步 MSE 为相应的平方单位。",
+      "9 种可调网络的目标是 18,698 个参数。线性模型保留实际规模。时限只采用完整轮次。峰值是三档共用的整次训练的峰值张量分配，按种子平均。三个源任务还要求在三档 K 之间配对，六个外部系统各自使用新种子。","compute_transfer");
+    return;
+  }
+  showRanks(maps,pool,matched,cap,state.transferMode,"compute_transfer");
+}
+
+function rankPlot(links,targetNames,matched,summary){
+  if(!links.length)return;
+  const place=x=>Math.min(100,Math.max(0,(1+x)*50))+"%";
+  const panel=$("comparison"),layout=node("div"),figure=node("figure");
+  layout.className="rank-layout"+(summary?" with-summary":"");
+  const legend=node("figcaption");
+  const quality=node("span","标准映射成绩");
+  quality.className="key-quality";legend.append(quality);
+  if(matched){
+    const speed=node("span","仅按训练速度");
+    speed.className="key-speed";legend.append(speed);
+  }
+  legend.append(node("span","横线为各目标的种子重抽样范围。越接近 +1，名次越一致。"));
+  figure.append(legend);
+  // The adjacent labelled table exposes the same values, including interval endpoints.
+  const chart=node("div"),axis=node("div"),ticks=node("div");
+  chart.setAttribute("aria-hidden","true");
+  axis.className="rank-row rank-axis";ticks.className="rank-ticks";
+  for(const v of [-1,-0.5,0,0.5,1]){
+    const tick=node("span",(v>0?"+":"")+v);
+    tick.style.left=place(v);ticks.append(tick);
+  }
+  axis.append(node("span","目标系统"),ticks,node("span","成绩 ρ"));
+  axis.lastChild.style.textAlign="right";
+  chart.append(axis);
+  for(const r of links){
+    const row=node("div"),track=node("div");
+    row.className="rank-row";track.className="rank-track";
+    const whisker=node("span"),dot=node("span");
+    whisker.className="whisker";dot.className="quality-mark";
+    whisker.style.left=place(r.seed_bootstrap_low);
+    whisker.style.width=Math.max(0,(r.seed_bootstrap_high-r.seed_bootstrap_low)*50)+"%";
+    dot.style.left=place(r.spearman);
+    track.append(whisker,dot);
+    if(matched){
+      const marker=node("span");
+      marker.className="speed-mark";marker.style.left=place(r.speed_spearman);
+      track.append(marker);
+    }
+    row.append(node("span",targetNames[r.task]),track,node("strong",dec(r.spearman,3)));
+    chart.append(row);
+  }
+  figure.append(chart);layout.append(figure);
+  if(summary){
+    const card=node("div"),r=summary;
+    const signed=x=>(x>0?"+":"")+dec(x,3);
+    card.className="supplement";
+    card.append(node("h3","按成绩和按速度排序的平均相关之差"),
+      node("strong",signed(r.difference)),
+      node("p","整组重抽样的 95% 范围为 "+signed(r.difference_low)+" 至 "+signed(r.difference_high)+"。正值表示按成绩排序更接近目标排名。"),
+      node("p","源任务 "+r.source_repeats+" 组，目标任务 "+r.target_repeats+" 组。去掉跨暂停的模拟第 9 组后，成绩相关为 "+dec(r.without_9_spearman,3)+"，速度相关为 "+dec(r.without_9_speed_spearman,3)+"。"));
+    const link=node("a","下载速度对照与敏感性结果");
+    link.href=link.download="transfer_sensitivity.csv";card.append(link);
+    layout.append(card);
+  }
+  panel.replaceChildren(layout);panel.hidden=false;
+}
+function showRanks(targetNames,pool,matched,cap,mode,prefix){
+  const tasks=Object.keys(targetNames);
+  const recorded=prefix==="observed";
+  control("metric","对比指标",metrics);
+  const m=state.metric;
+  const select=r=>r.budget===cap&&r.models===pool.length&&r.metric===m;
+  const links=matched?data[prefix+"_correlations"].filter(select):
+    [...data.transfer,...data.prospective_transfer].filter(r=>r.metric===m).map(r=>({...r,task:r.system,source_seeds:12,target_seeds:["henon","rossler","mackey_glass"].includes(r.system)?16:12}));
+  const ranks=matched?data[prefix+"_ranks"].filter(select):
+    [...data.transfer_ranks,...data.prospective_transfer_ranks].filter(r=>r.metric===m).map(r=>({...r,task:r.system}));
+  const avg=field=>dec(links.length?links.reduce((sum,r)=>sum+r[field],0)/links.length:null,3);
+  const primary=data[prefix+"_test"][0];
+  const tested=matched&&cap==="8s"&&m==="one_step_mse"&&pool.length===9&&primary.status==="ok";
+  const info=links.length+(recorded?" 个真实测站":" 个外部系统")+" · 平均排名相关 ρ = "+avg("spearman")+
+    (matched?" · 仅按源训练速度排序 ρ = "+avg("speed_spearman"):"")+
+    (tested?" · 预先约定的双侧标签置换 p = "+dec(primary.p_two_sided,5):"");
+  const source=recorded?"各测站固定按时间切分。重抽样只改变训练重复，不改变地点或测试时段。速度对照按源任务训练 16 轮的时间排名。":matched?"相同设备上每个任务从头训练。速度对照按标准映射上跑完 16 轮的平均时间排名。":"统一宽度时，前三个外部系统各用 12 个种子，后三个各用 16 个种子。";
+  if(mode==="relation"){
+    const summary=matched&&pool.length===9&&data.transfer_sensitivity.find(r=>
+      r.study===(recorded?"measured":"simulated")&&r.budget===cap&&r.metric===m);
+    rankPlot(links,targetNames,matched,summary);
+    const rows=links.map(r=>({name:targetNames[r.task],vals:[r.spearman,...(matched?[r.speed_spearman]:[]),r.seed_bootstrap_low,r.seed_bootstrap_high,r.leave_one_model_out_min,r.leave_one_model_out_max,r.source_seeds,r.target_seeds]}));
+    const cols=[column("源成绩 ρ",true,v=>dec(v,3)),...(matched?[column("源速度 ρ",true,v=>dec(v,3),false)]:[]),
+      ...["重抽样下界","重抽样上界","少一个模型最低","少一个模型最高"].map(s=>column(s,true,v=>dec(v,3),false)),
+      column("源种子",true,int,false),column("目标种子",true,int,false)];
+    table("标准映射上的名次能否迁移",rows,cols,0,info,
+      "ρ 为 Spearman 相关。重抽样范围取 4,000 次配对种子重抽样的 2.5% 和 97.5% 分位数。它不衡量改换任务的不确定性。"+source,
+      matched?prefix+"_correlations":"transfer");
+  }else{
+    const rows=pool.map(name=>{
+      const selected=ranks.filter(r=>r.model===name);
+      return {name,vals:[selected[0]?.source_mean_rank,...(matched?[selected[0]?.source_speed_rank]:[]),...tasks.map(t=>selected.find(r=>r.task===t)?.target_rank)]};
+    });
+    const cols=[column("标准映射",false,v=>dec(v,2)),...(matched?[column("源速度",false,v=>dec(v,2),false)]:[]),...tasks.map(t=>column(targetNames[t],false,v=>dec(v,1)))];
+    table("同一架构在不同系统的名次",rows,cols,0,info,
+      "名次越小，表现越好。标准映射取三档 K 名次的等权平均。"+source,matched?prefix+"_ranks":"transfer_ranks");
+  }
+}
+
+const stations={temperature:"纽约日最高气温",discharge:"特伦顿日均流量",tide:"旧金山小时水位"};
+const stationLabels={train_mean:"训练均值",window_mean:"窗口均值",persistence:"保持末值"};
+const stationPolicies={standard_map:"标准映射前三",fast:"速度前三",random:"随机三选",all:"全部九种"};
+function observedView(){
+  control("observedMode","查看",[["relation","三个测站的排名相关"],["positions","逐模型名次"],["scores","误差与简单对照"],["resources","训练成本"],["policies","按验证集选模型"]]);
+  const mode=state.observedMode;
+  if(mode!=="policies")control("stationBudget","训练预算",[["8s","8 秒"],["4s","4 秒"],["16ep","16 轮"]]);
+  const budget=state.stationBudget;
+  if(["relation","positions"].includes(mode)){
+    control("stationPool","架构范围",[[9,"9 种可调规模网络"],[10,"含线性模型的 10 种方法"]]);
+    showRanks(stations,state.stationPool===9?adjustable:models,true,budget,mode,"observed");
+    return;
+  }
+  control("station","测站",Object.entries(stations));
+  const task=state.station;
+  const unit={temperature:"°C",discharge:"ft³/s",tide:"m"}[task];
+  const duration=task==="tide"?"小时":"天";
+  const info="每段只用前 8 个观测起步，连续预测 50 "+duration+"。各训练种子共用同一段测试历史。";
+  const list=data.observed.filter(r=>r.task===task&&r.budget===budget);
+  const n=list[0]?.runs??0;
+  const err=["one_step_mse","one_step_rmse_native","rollout_rmse","rollout_rmse_native","valid_steps"];
+  const cols=[column("单步 MSE"),column("单步 RMSE · "+unit,false,v=>dec(v,3),false),
+    column("50 步 RMSE"),column("50 步 RMSE · "+unit,false,v=>dec(v,3),false),column("有效步数",true,v=>dec(v,2))];
+  const note="无单位标记的误差使用训练集标准差归一化。单步预测使用全部真实历史窗口，多步递推不再给真值。";
+  const measured=err.map(k=>k+"_mean");
+  if(mode==="scores"){
+    const rows=values(list,measured);
+    for(const r of data.observed_controls.filter(r=>r.task===task)){
+      rows.push({name:stationLabels[r.model],vals:err.map(key=>r[key])});
+    }
+    table("逐测站核对各架构与无需训练的对照",rows,cols,0,
+      n+" / 12 个配对训练重复 · "+info,note+"训练均值、保持末值和窗口均值使用相同测试段，各评估一次。","observed");
+  }else if(mode==="resources"){
+    table("在测站数据上训练一次需要多少计算资源？",
+      values(list,["one_step_mse_mean","parameters","epochs_mean","updates_mean","elapsed_mean","train_forward_gmacs_mean","path_peak_mib_mean"]),
+      [column("单步 MSE"),column("参数量",false,int,false),column("完成轮数",false,v=>dec(v,1),false),
+       column("更新次数",false,v=>dec(v,1),false),column("实际秒数",false,v=>dec(v,2)),column("前向 GMAC",false,v=>dec(v,2)),column("全程峰值 MiB",false,v=>dec(v,2))],0,
+      n+" / 12 个配对训练重复 · 数据按时间切分 · 单通道输入 · XPU",
+      "已用时间截至最后一个完整轮次，含验证。三档共用整次训练的张量峰值，按种子平均。GMAC 只估计训练主要算子的前向乘加。","observed");
+  }else{
+    const records=data.observed_policies.filter(r=>r.task===task);
+    const rows=records.map(r=>({name:stationPolicies[r.policy],vals:[...measured.map(k=>r[k]),r.training_cap_s,r.sets]}));
+    const pool=policy=>{
+      const key=policy==="standard_map"?"source_mean_rank":"source_speed_rank";
+      return data.observed_source.filter(r=>r[policy]).sort((a,b)=>a[key]-b[key])
+        .map(r=>label(r.model)).join("、");
+    };
+    table("只看目标验证集选出一个模型",rows,[...cols,column("合计上限 s",false,int,false),column("组合数",false,int,false)],0,
+      "每种网络以 8 秒为上限。标准映射的单步前三为 "+pool("standard_map")+"，速度前三为 "+pool("fast")+"。",
+      "以单步验证误差选型。随机三选按全部 84 种选择取均值。上限仅合计目标任务训练，不含源任务与预热。"+note+info,"observed_policies");
+  }
+}
+
+function diagnosticView(){
+  control("pathMetric","对比指标",[["rollout_rmse","累计 RMSE"],["block_rmse","分段 RMSE"],["valid_steps","平均有效步数"],["prediction_rms","到训练均值的距离"],["prediction_spread","初值间离散度"]]);
+  const field=state.pathMetric,plain=field.startsWith("prediction");
+  const list=data.transfer_paths.filter(r=>r.system===state.target);
+  const cols=list.filter(r=>r.model==="linear").sort((a,b)=>a.horizon-b.horizon);
+  const rows=[...models,"persistence","train_mean"].map(name=>({name,vals:cols.map(c=>list.find(r=>r.horizon===c.horizon&&r.model===name)[field+"_mean"])}));
+  const block=field==="block_rmse"||plain;
+  const headings=cols.map(c=>column((block&&c.start!==c.horizon?c.start+"–":"")+c.horizon+" 步",higher(field),measure(field),!plain));
+  const truth=field==="prediction_spread"?"target_spread_mean":"target_rms_mean";
+  const info=plain?"真值的对应各段数值为 "+cols.map(c=>dec(c[truth])).join("、")+"。数值接近真值并不表示能跟踪同一条轨迹。":"同一批训练权重和初值 · 16 个种子 · 单位为训练集标准差或预测步数。";
+  table("按步数检查新系统上的递推预测",rows,headings,headings.length-1,info,
+    "事后复测。没有更改预先约定的选型。第 1 步是第一次递推。离散度按每步各坐标在不同初值间的方差计算，跨步数和坐标平均后开方。训练均值与保持末状态是无需训练的对照。","transfer_paths");
+}
+
+function deploymentView(){
+  const pool=data.deployment.filter(r=>r.k===state.k);
+  const targets=[...new Set(pool.map(r=>r.max_rmse))].sort((a,b)=>a-b);
+  control("goal","50 步 RMSE 上限",targets.map(v=>[v,dec(v,2)+" 弧度"]));
+  control("criterion","验证要求",[["mean","均值达标"],["all","每个种子都达标"]]);
+  const id=r=>[r.device,r.batch,r.paths].join("/");
+  const workloads=new Map(pool.map(r=>[id(r),r.device.toUpperCase()+" · 每批 "+r.batch+" 条 · 共 "+int(r.paths)+" 条"]));
+  control("workload","推理设备与预测量",[...workloads]);
+  control("resultType","结果",[["folds","六次留出测试"],["plan","使用全部验证数据选配置"]]);
+  const matches=r=>r.k===state.k&&r.max_rmse===state.goal&&r.rule===state.criterion&&id(r)===state.workload;
+  const prices=data.deployment_latency.filter(matches);
+  const seconds=v=>dec(v,2);
+  const count=v=>v+" / 6";
+  const cost="按实验中记录的训练时间和每批 50 步推理的中位延迟估算，不含搜索、数据传输或排队。训练和精度均取 XPU 的记录。";
+  if(state.resultType==="folds"){
+    const results=pool.filter(matches);
+    const choice=results.find(r=>r.model==="choice");
+    const list=results.filter(r=>r.model!=="choice");
+    const details=choice.runs?
+      "每次仅用其余五个种子的验证数据和耗时选架构与配置。跨架构选择有 "+choice.runs+" 次可选、"+choice.hits+" 次达标，平均估算总耗时 "+seconds(choice.total_s_mean)+" 秒。":
+      "六次留出中均无合格候选，当前误差目标与验证要求下无法给出方案。";
+    table("达到精度目标需要多少时间？",values(list,["total_s_mean","runs","hits","rollout_rmse_mean","train_s_mean","inference_s_mean","valid_steps_mean","selected"]),
+      [column("估算总秒数",false,seconds),column("可选次数",true,count,false),
+       column("测试达标",true,count,choice.runs>0),column("测试 RMSE",false,dec,false),
+       column("训练秒数",false,seconds,false),column("推理秒数",false,seconds,false),
+       column("有效步数",true,v=>dec(v,2),false),column("跨架构入选",true,count,false)],0,
+      details,"各模型仅对有合格方案的种子求均值，覆盖不同的行要结合达标次数判断。"+cost,"deployment");
+  } else {
+    const selected=data.deployment_plans.filter(matches);
+    const winner=selected.find(r=>r.chosen===1);
+    const pretty=r=>label(r.model)+"（"+int(r.parameters)+" 参数）";
+    const message=winner?"估算最省时的是 "+pretty(winner)+"。若分别采用三轮推理计时，依次选出 "+prices.map(pretty).join("、")+"。":
+      "用全部六个验证种子校准后，十种模型均无合格配置。";
+    table("按六个验证种子估算训练与推理成本",values(selected,["expected_total_s","parameters","factor","epochs","val_mean","val_max","expected_train_s","batch_ms","inference_s","eligible"]),
+      [column("估算总秒数",false,seconds),column("参数量",false,int,false),column("数据倍数",false,v=>v+"×",false),
+       column("轮数",false,int,false),column("验证均值",false,dec,false),column("验证最大值",false,dec,false),
+       column("训练秒数",false,seconds,false),column("整批 ms",false,seconds,false),
+       column("推理秒数",false,seconds,false),column("合格配置数",true,int,false)],0,
+      message,"各架构在合格配置中选择估算总时间最短的一项。1 倍数据为 153 条训练轨迹。实际达标情况请看六次留出测试。"+cost,"deployment_plans");
+  }
+}
+function render(){
+  $("controls").replaceChildren();
+  $("comparison").hidden=true;
+  $("comparison").replaceChildren();
+  $("pair").hidden=state.page!=="time";
+  for(const b of $("tabs").children)b.setAttribute("aria-pressed",String(b.dataset.page===state.page));
+  if(["time","scale","picked","preferences","long","deployment"].includes(state.page))control("k","扰动强度 K",K);
+  if(state.page==="time"||(state.page==="cost"&&!["sequence","quality"].includes(state.mode)))control("session","测量批次",[["","首次测量"],["repeat_","同机复测"]]);
+  const k=state.k;
+  if(state.page==="time"){
+    control("cap","训练上限",[["2s","2 秒"],["4s","4 秒"],["8s","8 秒"],["16ep","16 轮"]]);
+    const file=state.session+"timed";
+    const list=data[file].filter(r=>r.k===k&&r.budget===state.cap);
+    table("给每个模型相同的训练上限",values(list,["rollout_rmse_mean","rollout_rmse_std","valid_steps_mean","one_step_mse_mean","epochs_mean","updates_mean","elapsed_mean","single_ms"]),
+      [column("50 步 RMSE"),column("标准差",false,dec,false),column("有效步数",true,v=>dec(v,2)),column("单步 MSE"),
+      column("完成轮数",false,v=>dec(v,1),false),column("更新次数",false,v=>dec(v,1),false),column("实际用时 s",false,v=>dec(v,2),false),column("单条推理 ms",false,v=>dec(v,3))],0,
+      (list[0]?.runs||0)+" / 16 个完整配对种子 · 隐藏宽度 64 · 训练时间包含验证和保留最佳权重。只采用上限内完整结束的轮次。",
+      "每个种子随机安排测试顺序。训练前预热并重建模型。同机复测沿用相同种子与顺序，各批次独立校正，不能合计为 32 个种子。",file);
+    compare();
+  } else if(state.page==="deployment"){
+    deploymentView();
+  } else if(state.page==="observed"){
+    observedView();
+  } else if(state.page==="scale"){
+    control("scaleView","比较方式",[["epochs","相同轮数"],["updates","相同更新次数和样本总量"],["horizon","768 次更新后换新初值"]]);
+    const equal=state.scaleView==="updates",fresh=state.scaleView==="horizon";
+    if(fresh)control("horizon","预测长度",[500,400,200,100,50,25,10,5,1].map(v=>[v,v+" 步"]));
+    else if(equal)control("updates","更新次数",[96,192,384,768].map(v=>[v,v+" 次"]));
+    else control("epochs","训练轮数",[2,8,16].map(v=>[v,v+" 轮"]));
+    control("metric","对比指标",fresh?[["valid_steps","有效步数"],["valid_through_horizon","持续达标比例"],["rollout_rmse","全程 RMSE"],["block_rmse","分段 RMSE"],["block_moment_gap","分段低阶矩偏差"]]:[...metrics,["train_seconds","训练秒数"],["train_forward_gmacs","前向累计 GMAC"],["single_ms","推理毫秒"],["update_peak_mib","单次更新峰值 MiB"]]);
+    const configs=[[18698,1],[233782,1],[18698,8],[233782,8]];
+    const file=fresh?"scale_long":"scaling";
+    const at=data[file].filter(r=>r.k===k&&r[state.scaleView]===state[state.scaleView]);
+    const m=state.metric;
+    const key=m+"_mean" in at[0]?m+"_mean":m;
+    const rows=adjustable.map(name=>({name,vals:configs.map(([b,f])=>at.find(r=>r.budget===b&&r.factor===f&&r.model===name)?.[key])}));
+    table("参数量与训练数据交叉比较",rows,["小模型 · 153 条","大模型 · 153 条","小模型 · 1,224 条","大模型 · 1,224 条"].map(s=>column(s,higher(m),measure(m))),3,
+      "6 个配对种子 · 参数量目标分别为 18,698 和 233,782 · 验证和测试集固定。表头数字为训练轨迹数。",
+      (fresh?"每个种子 128 条新测试轨迹，阈值 0.3 弧度。分段指标覆盖第 "+at[0].block_start+" 到第 "+state.horizon+" 步。":equal?"两档数据每批均为 2,244 个窗口。小数据训练 "+state.updates/6+" 轮，大数据训练 "+state.updates/48+" 轮。":"扩大训练集后，每轮更新次数也会增加。")
+      +"底色只反映列内排名，横向比较请读数值。线性模型没有可调隐藏宽度。",file);
+  } else if(state.page==="picked"){
+    const limits=[...new Set(data.capped.map(r=>r.limit_gmacs))].sort((a,b)=>a-b);
+    const times=[...new Set(data.time_selected.map(r=>r.limit_seconds))].sort((a,b)=>a-b);
+    const totalLimits=[...new Set(data.search.map(r=>r.limit_total_gmacs))].sort((a,b)=>a-b);
+    control("selectionLimit","选型约束",[["open","不设上限"],...limits.map(v=>[v+"g","单次训练 · "+int(v)+" GMAC"]),...times.map(v=>[v+"s","单次训练 · "+v+" 秒"]),...totalLimits.map(v=>[v+"t","含搜索 · "+int(v)+" GMAC"])]);
+    const wall=state.selectionLimit.endsWith("s");
+    const total=state.selectionLimit.endsWith("t");
+    const file=wall?"time_selected":total?"search":state.selectionLimit==="open"?"selected":"capped";
+    const list=data[file].filter(r=>r.k===k&&(file==="selected"||r.limit_gmacs+"g"===state.selectionLimit||r.limit_seconds+"s"===state.selectionLimit||r.limit_total_gmacs+"t"===state.selectionLimit));
+    const count=list[0].runs;
+    const note=wall?"按其他种子的实测训练时间筛选。若计划超时，只回退到同配置、同一训练过程的较早检查点。候选数为各折平均。":"GMAC 只计训练前向主要乘加，未计反向、验证和访存。";
+    const fields=["rollout_rmse_mean","rollout_rmse_std","valid_steps_mean","one_step_mse_mean","train_seconds_mean","train_forward_gmacs_mean","single_ms_mean","large_picks","extra_data_picks","median_epochs","candidates"];
+    const cols=[column("50 步 RMSE"),column("标准差",false,dec,false),column("有效步数",true,v=>dec(v,2)),column("单步 MSE"),column("训练秒数",false,v=>dec(v,2)),
+        column("前向 GMAC",false,v=>dec(v,2)),column("单条推理 ms",false,v=>dec(v,3)),
+        column("选大模型",false,v=>v+" / "+count,false),column("选大数据",false,v=>v+" / "+count,false),column("轮数中位数",false,int,false),column("候选数",false,wall?v=>dec(v,1):int,false)];
+    if(total){
+      fields.splice(1,0,"total_forward_gmacs_mean","total_train_seconds_mean");
+      cols.splice(1,0,column("含搜索 GMAC",false,v=>dec(v,1)),column("含搜索秒数",false,v=>dec(v,1)));
+    }
+    table("每个模型独立选择规模和训练时长",values(list,fields),cols,0,
+       count+" / 6 个完整配对种子 · 每次留出一个种子，用其余 5 个种子的验证集 50 步 RMSE 选择参数量、数据量和训练轮数。",
+       note+(total?"总成本计入其他 5 个种子的全部候选训练和最终训练。每条训练路径只计最长检查点。":"训练秒数只计所选配置，不含搜索成本。")+"各折共享部分验证数据。"+(count===0?"此档没有覆盖全部架构的种子。":""),file);
+  } else if(state.page==="preferences"){
+    control("preferenceBudget","训练上限",[["16ep","16 轮"],["2s","2 秒"],["4s","4 秒"],["8s","8 秒"]]);
+    const timed=state.preferenceBudget!=="16ep";
+    if(timed)control("deadlinePolicy","可选择的配置",[["tuned","按时限选窗口和学习率"],["fixed","固定 8 步、学习率 0.002"]]);
+    else control("policy","可选择的配置",[["joint","输入长度和学习率"],["mac_limited","前向乘加不超过默认值"],["rate","只调整学习率"],["fixed","固定 8 步、学习率 0.002"]]);
+    const file=timed?"timed_search":"preferences";
+    const policy=timed?state.deadlinePolicy:state.policy;
+    const list=data[file].filter(r=>r.k===k&&r.policy===policy&&(!timed||r.budget===state.preferenceBudget));
+    const fields=["rollout_rmse_mean","valid_steps_mean","one_step_mse_mean","window","lr"];
+    const cols=[column("50 步 RMSE"),column("有效步数",true,v=>dec(v,2)),column("单步 MSE"),column("输入步数",false,int,false),column("学习率",false,v=>v.toString(),false)];
+    if(timed){
+      fields.push("epochs_mean","train_forward_gmacs_mean","elapsed_mean");
+      cols.push(column("完成轮数",false,v=>dec(v,1),false),column("前向 GMAC",false,v=>dec(v,2)),column("已用秒数",false,v=>dec(v,2),false));
+    }else{
+      fields.push("parameters","train_forward_gmacs","train_seconds_mean");
+      cols.push(column("参数量",false,int,false),column("前向 GMAC",false,v=>dec(v,2)),column("训练秒数",false,v=>dec(v,2)));
+    }
+    const rows=values(list,fields);
+    if(policy!=="fixed"){
+      for(const r of rows){
+        const test=timed?data.timed_search_paired.find(t=>t.architecture===r.name&&t.budget===state.preferenceBudget&&t.k===k):
+          data.preference_paired.find(t=>t.model===r.name&&t.policy===policy&&t.k===k);
+        r.vals.splice(1,0,test?.rmse_delta,test?.p_holm);
+      }
+      cols.splice(1,0,column("与默认之差",false,dec,false),column("校正后 p",false,dec,false));
+    }
+    if(timed&&policy==="tuned"){
+      $("pair").hidden=false;
+      compare();
+    }
+    const description=timed?(list[0]?.runs||0)+" / 16 个完整配对种子 · 用另 4 个种子按每档时限独立选配置。用时只计完整训练轮，含验证，不含搜索和滚动评分。":
+      "4 个种子用来选择配置，另外 12 个种子独立训练并测试。每种输入长度都预测相同的 88 个目标，均训练 16 轮。";
+    table(timed?"训练时间相同，允许各架构单独调参":"在独立种子上验证选出的设置",rows,cols,0,description,
+      "与默认之差为 50 步 RMSE 之差，负值表示改善。每种架构都用自己的 8 步输入和学习率 0.002 作参照。限时和固定轮数各有 90 项对照，分别做 Holm 校正。",file);
+  } else if(state.page==="cost"){
+    control("profile","模型配置",[["width64","宽度 64"],["p18698","约 1.9 万参数"],["p233782","约 23.4 万参数"]]);
+    control("mode","测量任务",[["single","单条推理"],["batch","批量推理 · 128 条"],["update","训练更新 · 512 条"],["wide","训练更新 · 2,244 条"],["sequence","整段滚动预测 · CPU 和 XPU"],["quality","同一权重的精度与延迟"]]);
+    if(state.mode==="quality"){
+      control("forecastSteps","预测步数",[[50,"50 步"],[500,"500 步"]]);
+      control("qualityMetric","精度指标",[["rmse","全程 RMSE"],["valid_steps","有效步数"]]);
+      const metric=state.qualityMetric,tracking=metric==="valid_steps";
+      const list=data.rollout_quality.filter(r=>r.size===state.profile&&r.horizon===state.forecastSteps);
+      const fields=["cpu_"+metric+"_mean","xpu_"+metric+"_mean","cpu_ms","xpu_ms",
+        "cpu_"+metric+"_frontier","xpu_"+metric+"_frontier","first_step_gap_mean","between_devices_mean"];
+      const label=tracking?"有效步数":"RMSE";
+      table("同一批权重和初值的精度与延迟",values(list,fields),
+        [column("CPU "+label,tracking,measure(metric)),column("XPU "+label,tracking,measure(metric)),
+        column("CPU 毫秒"),column("XPU 毫秒"),column("CPU 前沿",true,v=>v?"是":"否",false),
+        column("XPU 前沿",true,v=>v?"是":"否",false),column("首步设备差",false,dec,false),column("全程设备差",false,dec,false)],1,
+        "K = 1.5 · 3 轮相同权重 · 每轮 128 条新轨迹 · 误差与设备差单位为弧度，时间为整批预测延迟。",
+        "同一设备和规模下，前沿表示没有另一种方法能在精度和速度上都不差且至少一项更好。设备差为两组预测之间的圆周 RMSE。各组仅 3 个重复，前沿会受测量波动影响。","rollout_quality");
+      return;
+    }
+    if(state.mode==="sequence"){
+      control("forecastBatch","批量",[[1,"单条"],[128,"128 条"]]);
+      control("forecastSteps","预测步数",[[50,"50 步"],[500,"500 步"]]);
+      const list=data.rollout_cost.filter(r=>r.size===state.profile&&r.batch===state.forecastBatch&&r.horizon===state.forecastSteps);
+      const rows=list.filter(r=>r.device==="cpu").map(cpu=>{
+        const xpu=list.find(t=>t.model===cpu.model&&t.device==="xpu");
+        return {name:cpu.model,vals:[cpu.p50_ms,xpu.p50_ms,cpu.p50_ms/xpu.p50_ms,cpu.paths_per_second,xpu.paths_per_second,xpu.peak_mib,cpu.batch_forward_gmacs]};
+      });
+      table("整批轨迹预测的耗时与吞吐",rows,
+        [column("CPU 毫秒"),column("XPU 毫秒"),column("CPU / XPU 用时",true,v=>dec(v,2)+" 倍",false),column("CPU 每秒轨迹",true,v=>dec(v,2)),column("XPU 每秒轨迹",true,v=>dec(v,2)),column("XPU 峰值 MiB",false,v=>dec(v,2)),column("整批 GMAC",false,dec,false)],1,
+        "各轮相同权重和输入 · 只在整段预测结束后同步 · 每个条件 3 轮，每轮预热 1 次、计时 3 次。用时比大于 1 表示 XPU 较快。",
+        "CPU 测试使用 4 个线程。延迟是完成整个批次和全部预测步所需的时间，吞吐是每秒完成的轨迹条数。模型加载与输入传输不计时。","rollout_cost");
+      return;
+    }
+    const file=state.session+"profiles";
+    const list=data[file].filter(r=>r.size===state.profile&&r.batch===({single:1,batch:128,update:512,wide:2244})[state.mode]);
+    table("XPU 实测成本",values(list,["parameters","projection_macs","p50_ms","p90_ms","samples_per_second","peak_mib","min_trial_p50_ms","max_trial_p50_ms"]),
+      [column("参数量",false,int,false),column("前向主要乘加",false,int,false),column("中位延迟 ms"),column("P90 延迟 ms"),column("每秒样本",true,v=>int(Math.round(v))),column("峰值 MiB",false,v=>dec(v,2)),column("最快一轮 P50",false,dec,false),column("最慢一轮 P50",false,dec,false)],2,
+      "3 轮独立测量 · 每轮预热 10 次，正式测量 51 次 · 输入预先放在设备上，调用完成后同步。",
+      "乘加数按单条前向的主要线性算子估算。峰值只计 PyTorch 已分配的设备张量，不代表整机或系统显存。训练更新包含反向传播、梯度裁剪与 AdamW。",file);
+  } else if(state.page==="difficulty"){
+    control("metric","对比指标",metrics);
+    const m=state.metric,ks=data.difficulty_ftle.map(r=>r.k);
+    const rows=names.map(name=>({name,vals:ks.map(v=>data.difficulty.find(r=>r.k===v&&r.model===name)?.[m+"_mean"])}));
+    table("同一训练条件下改变扰动强度",rows,ks.map(v=>column("K="+v,higher(m),measure(m))),ks.indexOf(1.5),
+      "每个 K 分别从头训练 · 6 个配对种子 · 每个种子 128 条独立测试轨迹 · 50 步递归预测。",
+      "K 不能唯一决定每条轨迹的难度。每列使用本列的模型排名着色，列之间请比较数字。","difficulty");
+  } else if(state.page==="long"){
+    control("metric","对比指标",[["valid_through_horizon","持续达标比例"],["valid_steps","平均有效步数"],["rollout_rmse","全程 RMSE"],["block_rmse","分段 RMSE"],["block_cosine","分段误差余弦"],["block_moment_gap","分段低阶矩偏差"]]);
+    const m=state.metric,isValid=m.startsWith("valid");
+    if(isValid)control("threshold","误差阈值",[0.1,0.3,0.5].map(t=>[t,t+" 弧度"]));
+    const file=isValid?"long_survival":"long_errors";
+    const list=data[file].filter(r=>r.k===k&&(!isValid||r.threshold===state.threshold));
+    const steps=[...new Set(list.map(r=>r.horizon))].sort((a,b)=>a-b);
+    const rows=names.map(name=>({name,vals:steps.map(h=>list.find(r=>r.model===name&&r.horizon===h)?.[m+"_mean"])}));
+    table("从 8 步前缀连续预测 500 步",rows,steps.map(v=>column(v+" 步",higher(m),measure(m))),steps.length-1,
+      "12 个种子 · 每个种子 256 个新初值 · 保存的 XPU 权重在 CPU 上复测 · 后续不输入真值。",
+      "有效步数在首次超阈值时停止。分段统计只计算上一检查点之后的步数，如第 500 步对应第 401 到 500 步。低阶矩偏差只看分布的部分特征。",file);
+  } else if(state.page==="prospective"){
+    control("target","新系统",[["henon","Hénon 映射"],["rossler","Rössler 流"],["mackey_glass","Mackey–Glass 延迟系统"]]);
+    control("which","观察对象",[["policies","选型策略"],["models","候选模型"],["paths","事后分段复测"]]);
+    if(state.which==="paths"){diagnosticView();return;}
+    const byPolicy=state.which==="policies",file="prospective_"+state.which;
+    const items=data[file].filter(r=>r.system===state.target);
+    const rows=values(items,["rollout_rmse_mean","rollout_rmse_std","valid_steps_mean","train_forward_gmacs_mean","train_seconds_mean","validation_seconds_mean"]);
+    const cols=[column("50 步 RMSE"),column("标准差",false,dec,false),column("有效步数",true,v=>dec(v,2)),column("前向 GMAC",false,v=>dec(v,2)),column("训练秒数",false,v=>dec(v,2)),column("选型评分秒数",false,v=>dec(v,3))];
+    if(byPolicy){
+      for(const row of rows){
+        const test=data.prospective_paired.find(t=>t.system===state.target&&t.model===row.name);
+        row.vals.splice(1,0,test?.rmse_delta??0,test?.p_holm??null);
+        row.vals.push(items.find(r=>r.model===row.name).combinations);
+      }
+      cols.splice(1,0,column("与标准映射前三之差",false,dec,false),column("校正后 p",false,dec,false));
+      cols.push(column("组合数",false,int,false));
+    } else {
+      for(const row of rows){
+        const model=items.find(r=>r.model===row.name);
+        row.vals.push(model.one_step_mse_mean,model.parameters);
+      }
+      cols.push(column("单步 MSE"),column("参数量",false,int,false));
+    }
+    table(byPolicy?"先选候选集，再凭目标验证集选模型":"同一新系统上的十种架构",rows,cols,0,
+      "每个系统 16 个独立种子 · CPU 4 线程 · 误差以训练集标准差为单位 · 8 步观测后连续预测 50 步。",
+      byPolicy?"标准映射候选是选择性 SSM、MLP、RBF-KAN。各策略按验证集选出一个模型，成本包含集合内所有候选。随机策略对所有合格组合取平均。负差值表示该策略误差较低，12 项检验统一做 Holm 校正。":"所有模型从头训练 16 轮。选型评分耗时包含在验证集上的单步评估和 50 步滚动预测。各坐标按训练集标准差归一化，不能把数值与圆周误差直接比较。",file);
+  } else {
+    transferView();
+  }
+}
+function openPage(id){
+  state.page=id;
+  document.title=pages[id]+" · 标准映射";
+  if(id==="long")state.metric="valid_through_horizon";
+  if(id==="transfer"||id==="observed")state.metric="one_step_mse";
+  render();
+}
+function pageInUrl(){
+  const id=location.hash.slice(1);
+  return Object.hasOwn(pages,id)?id:"time";
+}
+for(const [id,text] of Object.entries(pages)){
+  const button=node("button",text);button.dataset.page=id;
+  button.type="button";
+  button.onclick=()=>{
+    if(location.hash!==("#"+id))location.hash=id;
+    openPage(id);
+  };
+  $("tabs").append(button);
+}
+window.addEventListener("hashchange",()=>{
+  if(location.hash==="#title")return;
+  if(pageInUrl()!==state.page)openPage(pageInUrl());
+});
+$("title").tabIndex=-1;
+document.querySelector(".skip").addEventListener("click",event=>{
+  event.preventDefault();
+  $("title").focus();
+});
+openPage(pageInUrl());
+</script>
+</body></html>

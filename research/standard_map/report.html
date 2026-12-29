@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>标准映射 · 轨迹预测实验</title>
+<style>
+  :root { color-scheme:light dark; --page:#f5f6f8; --paper:#fff; --ink:#192c42; --muted:#526577;
+    --line:#dbe1e7; --accent:#155f9e; --high:#b84c1a }
+  @media(prefers-color-scheme:dark) {
+    :root { --page:#11161c; --paper:#19212a; --ink:#f3f5fb; --muted:#b0c0d0;
+      --line:#36424c; --accent:#89cfff; --high:#ffb583 }
+  }
+  * { box-sizing:border-box }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:3px }
+  .sr-only { position:absolute; width:1px; height:1px; margin:-1px; clip-path:inset(50%); overflow:hidden; white-space:nowrap }
+  body { margin:0; color:var(--ink); background:var(--page);
+    font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif; font-variant-numeric:tabular-nums }
+  main { width:min(1160px,96%); margin:24px auto 42px }
+  h1,h2,p { margin:0 }
+  h1 { font-size:clamp(23px,3vw,32px); letter-spacing:.03em }
+  h2 { font-size:18px }
+  nav { display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:14px }
+  nav a { color:var(--accent);text-underline-offset:3px }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+  .muted,small { font-size:13px; color:var(--muted) }
+  section,details { margin-top:16px; padding:18px 22px; background:var(--paper); border:1px solid var(--line); border-radius:12px }
+  select { font:inherit; color:inherit; background:var(--paper); border:1px solid var(--line); border-radius:6px;
+    padding:7px 9px; max-width:100% }
+  .selector { max-width:100% }
+  #choice { display:block }
+  svg { display:block; width:100%; height:282px; overflow:visible; margin:10px 0 0; touch-action:pan-y }
+  svg text { fill:var(--muted); font-size:12px }
+  input { accent-color:var(--accent) }
+  input[type=range] { flex:1; min-width:100px }
+  #models { display:flex; flex-wrap:wrap; margin:12px 0 0; gap:6px }
+  #models label { display:inline-flex; align-items:center; gap:5px; font-size:13px; padding:6px 9px;
+    cursor:pointer; border:1px solid var(--line); border-radius:6px }
+  #models label:has(:checked) { background:color-mix(in srgb,var(--series) 10%,transparent); border-color:var(--series) }
+  #models input { accent-color:var(--series); margin:0 }
+  #models strong { min-width:4ch; text-align:right }
+  .scroll { overflow:auto; max-height:78vh; margin:14px 0 8px }
+  .tracks { display:grid; grid-template-columns:minmax(85px,1fr) 5fr; gap:12px; align-items:center; margin:12px 0 }
+  .tracks .barline { display:grid; grid-template-columns:3em 1fr 3.5em; align-items:center; gap:6px; font-size:13px }
+  .tracks i { display:block; height:8px; background:var(--series); border-radius:2px }
+  .tracks span { font-size:13px; overflow-wrap:anywhere }
+  table { border-collapse:separate; border-spacing:0; width:100%; white-space:nowrap; font-size:14px }
+  th,td { padding:9px 12px; border-bottom:1px solid var(--line); text-align:right }
+  th:first-child,td:first-child { text-align:left; position:sticky; left:0; background:var(--paper) }
+  thead { position:sticky; top:0; z-index:1; background:var(--paper); color:var(--muted); font-size:13px }
+  th[aria-sort] { color:var(--accent) }
+  tbody th { font-weight:600 }
+  tbody tr:last-child>* { border-bottom:0 }
+  th i { display:inline-block; width:9px; height:9px; margin-right:7px; border-radius:50% }
+  tbody tr:hover td,td.sorted { background:color-mix(in srgb,var(--accent) 7%,var(--paper)) }
+  td.sorted { color:var(--accent); font-weight:600 }
+  summary { cursor:pointer; font-weight:600 }
+  details p { margin-top:9px }
+  details { font-size:14px }
+  @media(max-width:600px){ main { margin-top:12px } section,details { padding:13px 10px }
+    #models label { min-height:42px } svg { height:235px } th,td { padding:7px 9px } }
+  @media print { body { background:#fff } main { width:100% } section { break-inside:avoid } .scroll { max-height:none; overflow:visible } }
+</style>
+<main>
+  <header class="row">
+    <div><h1>标准映射 · 轨迹预测实验</h1><p class="muted" id="context"></p></div>
+    <label for="choice" class="selector"><span class="muted">实验条件</span><select id="choice"></select></label>
+  </header>
+  <!-- study-navigation -->
+  <noscript>请在本地浏览器启用 JavaScript 查看曲线，也可以直接查看实验目录中的 CSV 数据。</noscript>
+  <section>
+    <div class="row">
+      <h2>逐步预测误差</h2><span class="muted">RMSE（弧度）· 越低越好</span>
+    </div>
+    <svg id="lineplot" role="img" aria-label="各选中模型在每个预测步的均方根误差" aria-describedby="stepLabel" aria-details="scores"></svg>
+    <label for="step" class="row"><strong id="stepLabel"></strong><input id="step" type="range" min="1" aria-label="查看预测步"></label>
+    <div id="models" role="group" aria-label="曲线选择和当前步误差"></div>
+  </section>
+  <section>
+    <div class="row">
+      <div><h2>全部模型</h2><p id="consistency" class="muted"></p></div>
+      <label for="sort">排序
+        <select id="sort">
+          <option value="rmse">全程 RMSE</option><option value="mse">单步 MSE</option>
+          <option value="at">所选步 RMSE</option><option value="valid">有效步数</option>
+          <option value="seconds">训练时间</option><option value="parameters">参数量</option>
+          <option value="gmacs">训练前向乘加量</option>
+        </select>
+      </label>
+    </div>
+    <div class="scroll" role="region" aria-labelledby="scoreCaption" tabindex="0">
+      <table id="scores" aria-describedby="note">
+        <caption class="sr-only" id="scoreCaption">全部模型的预测误差、训练成本和配对比较</caption>
+        <thead><tr><th scope="col">模型</th><th scope="col" data-field="parameters">参数量</th><th scope="col" data-field="mse">单步 MSE</th><th scope="col" data-field="at" id="at"></th>
+          <th scope="col" data-field="rmse" id="overall"></th><th scope="col" data-field="valid">有效步数</th><th scope="col" data-field="seconds">训练秒数</th><th scope="col" data-field="gmacs">前向 GMAC</th><th scope="col" class="test">胜出次数</th><th scope="col" class="test">校正 p 值</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="muted" id="note"></p>
+  </section>
+  <section id="difficulty">
+    <h2>初值敏感度与有效预测步数</h2>
+    <p class="muted" id="groups"></p>
+    <div id="tracks"></div>
+  </section>
+  <details>
+    <summary>如何读这些指标</summary>
+    <p>单步 MSE 使用全部测试窗口，每次都提供真实历史。逐步 RMSE 从同一段前缀开始，每一步只把模型输出送回下一步。全程 RMSE 对所有测试轨迹、预测步和两个坐标的误差平方取均值后开方。两个坐标都按最短圆周距离计分。</p>
+    <p>只有角度历史时，输入中屏蔽所有作用量。仅末次角度时，历史角度也被屏蔽。三种条件都预测 I 和 θ。有效步数计算第一次超出阈值前的连续步数，最多记到预测上限。</p>
+    <p>每个种子重新生成数据并训练。表中全程误差的 ± 表示跨种子的总体标准差。排名一致性是可训练模型在各对种子之间的平均 Spearman 相关系数。每项训练计时包含验证与最佳权重恢复，受预热和设备影响。</p>
+    <p>前向 GMAC 是一次完整训练中矩阵、卷积与注意力主要乘加次数的估计，单位为十亿次。按实际训练样本数累计，末批不补齐。未计反向传播、逐元素操作、访存与验证，不能替代设备实测用时。</p>
+    <p>若包含 Transformer 和多个种子，胜出指该模型全程 RMSE 低于同种子 Transformer 的次数。双侧精确符号检验排除平局，每次实验命令中的所有比较一起做 Holm 校正。结果只适用于这里的观测条件和训练预算。</p>
+  </details>
+</main>
+<script type="application/json" id="payload">__DATA__</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const data = JSON.parse($("payload").textContent);
+const modes = {full:"完整状态",angle:"角度历史","last-angle":"仅末次角度"};
+const maps = {standard:"标准映射",harper:"Kicked Harper",cat:"Arnold 猫映射"};
+const choice = $("choice"), step = $("step"), svg = $("lineplot");
+const current = () => data[Number(choice.value)];
+const selected = new Set(["mlp","transformer","ltc","cfc","ssm"]);
+const fmt = n => n === null ? "—" : n === 0 ? "0" : n < 0.001 ? n.toExponential(2) : n.toFixed(4);
+for (const [i,c] of data.entries()) {
+  const size = c.budget ? "目标参数量 " + c.budget : "宽度 " + c.hidden;
+  const system = maps[c.system] + (c.system==="cat" ? "" : (c.system==="harper" ? " K = L = " : " K = ") + c.k);
+  choice.add(new Option(system + " · " + modes[c.observation] + " · " + size, String(i)));
+}
+function seriesColor(m) {
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "color-mix(in srgb," + m.color + " 72%,white)" : m.color;
+}
+function renderTable() {
+  const c = current(), index = Number(step.value) - 1, key = $("sort").value;
+  $("at").textContent = "第 " + (index+1) + " 步 RMSE";
+  $("overall").textContent = "前 " + c.horizon + " 步 RMSE";
+  const list = c.models.map(m => ({...m, at:m.curve[index]}));
+  list.sort((a,b) => (a[key]-b[key])*(key==="valid" ? -1:1));
+  const tests = list.some(m => m.p !== null);
+  document.querySelectorAll("th.test").forEach(th => th.hidden = !tests);
+  for(const th of document.querySelectorAll("th[data-field]")){
+    if(th.dataset.field===key)th.setAttribute("aria-sort",key==="valid"?"descending":"ascending");
+    else th.removeAttribute("aria-sort");
+  }
+  const body=$("rows"),existing=new Map(Array.from(body.rows,row=>[row.dataset.model,row]));
+  for (const m of list) {
+    const row = existing.get(m.id) || body.insertRow();
+    if(!row.cells.length){
+      row.dataset.model=m.id;
+      const label = document.createElement("th"), dot = document.createElement("i");
+      label.scope="row";
+      label.append(dot,document.createTextNode(m.label));row.append(label);
+    }
+    row.cells[0].firstChild.style.background = seriesColor(m);
+    const fields = {parameters:m.parameters.toLocaleString("zh-CN"), mse:fmt(m.mse), at:fmt(m.at),
+      rmse:fmt(m.rmse) + (c.seeds>1 ? " ± " + fmt(m.std) : ""), valid:m.valid.toFixed(2),
+      seconds:m.parameters ? m.seconds.toFixed(2) : "—", gmacs:m.parameters ? fmt(m.gmacs) : "—"};
+    if (tests) Object.assign(fields,{wins:m.wins === null ? "—" : m.wins + " / " + c.seeds, p:fmt(m.p)});
+    let column=1;
+    for (const [id,text] of Object.entries(fields)) {
+      const cell = row.cells[column++] || row.insertCell();
+      cell.textContent = text;
+      cell.classList.toggle("sorted",id===key);
+    }
+    if(body.moveBefore)body.moveBefore(row,null);
+    else body.append(row);
+  }
+}
+function renderDifficulty(models,c) {
+  $("difficulty").hidden = !models.some(m=>m.quarters);
+  $("groups").textContent="按每个种子的有限时间李雅普诺夫指数分组，展示敏感度最低和最高的各 "
+    + Math.floor(c.trajectories/4) + " 条轨迹。横条上限为 " + c.horizon + " 步。";
+  $("tracks").replaceChildren();
+  for(const m of models) {
+    if (!m.quarters) continue;
+    const group=document.createElement("div"), name=document.createElement("span"), lines=document.createElement("div");
+    group.className="tracks";
+    name.textContent=m.label;
+    for(const [i,mean] of m.quarters.entries()) {
+      const line=document.createElement("div"), track=document.createElement("div"), bar=document.createElement("i");
+      line.className="barline";
+      bar.style.width=(100*mean/c.horizon)+"%";
+      bar.style.setProperty("--series",i===0?"var(--accent)":"var(--high)");
+      track.append(bar);
+      line.append(i===0?"低敏感":"高敏感",track,mean.toFixed(2));
+      lines.append(line);
+    }
+    group.append(name,lines);
+    $("tracks").append(group);
+  }
+}
+function draw() {
+  const c = current(), index = Number(step.value) - 1;
+  $("stepLabel").textContent = "第 " + (index+1) + " / " + c.horizon + " 步";
+  step.setAttribute("aria-valuetext",$("stepLabel").textContent);
+  svg.replaceChildren();
+  const width = svg.clientWidth, height = svg.clientHeight, left=48, right=width-16, bottom=height-30;
+  const shown = c.models.filter(m => selected.has(m.id));
+  const peak = Math.max(1e-8, ...shown.map(m => m.curve.reduce((a,b)=>Math.max(a,b),0)));
+  const unit = 10 ** Math.floor(Math.log10(peak/4));
+  const gap = Math.ceil(peak/4/unit)*unit;
+  const x = i => c.horizon===1 ? (left+right)/2 : left+i*(right-left)/(c.horizon-1);
+  const y = v => bottom-(bottom-10)*v/(gap*4);
+  function mark(tag,attrs,txt) {
+    const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
+    for (const [k,v] of Object.entries(attrs)) node.setAttribute(k,v);
+    if (txt!==undefined) node.textContent=txt;
+    svg.append(node);
+  }
+  for (let i=0;i<=4;i++) {
+    const v=gap*i;
+    mark("line",{x1:left,x2:right,y1:y(v),y2:y(v),stroke:"var(--line)"});
+    mark("text",{x:left-8,y:y(v)+4,"text-anchor":"end"},Number(v.toPrecision(3)));
+  }
+  const ticks=Math.min(c.horizon,Math.max(2,Math.floor((right-left)/62)));
+  for(let t=0;t<ticks;t++) {
+    const i=Math.round(t*(c.horizon-1)/Math.max(1,ticks-1));
+    mark("text",{x:x(i),y:height-8,"text-anchor":"middle"},i+1);
+  }
+  mark("line",{x1:x(index),x2:x(index),y1:9,y2:bottom,stroke:"var(--muted)","stroke-dasharray":"3 4"});
+  for (const m of shown) {
+    const color=seriesColor(m);
+    const points=m.curve.map((v,i)=>x(i)+","+y(v)).join(" ");
+    mark("polyline",{points,stroke:color,fill:"none","stroke-width":2.3,"stroke-linejoin":"round",
+      "stroke-dasharray":m.parameters?"none":"6 5"});
+    mark("circle",{cx:x(index),cy:y(m.curve[index]),r:4.5,fill:color});
+  }
+  c.models.forEach((m,i)=>$("value"+i).textContent=selected.has(m.id)?fmt(m.curve[index]):"");
+  renderTable();
+  renderDifficulty(shown,c);
+}
+function changeCondition() {
+  const c = current();
+  const training = c.models.find(m=>m.updates);
+  $("context").textContent = c.seeds + " 个种子 · 每个种子 " + c.trajectories + " 条测试轨迹 · "
+    + c.window + " 步窗口 · " + c.device.toUpperCase()
+    + (training ? " · 每次训练 " + c.epochs + " 轮，" + training.updates.toLocaleString("zh-CN")
+    + " 次更新，累计 " + training.windows.toLocaleString("zh-CN") + " 个窗口" : " · 无需训练");
+  $("consistency").textContent = c.agreement===null ? "按独立测试轨迹计分" : "全程 RMSE 排名的跨种子平均相关系数 " + c.agreement.toFixed(3);
+  $("note").textContent = "有效步数阈值为 " + c.threshold + " 弧度。"
+    + (c.seeds>1?"误差按种子取均值，± 表示跨种子标准差。":"本组为单次实验。");
+  step.max = c.horizon;
+  step.value = Math.min(c.horizon,10);
+  if(!c.models.some(m=>selected.has(m.id))) selected.add(c.models[0].id);
+  $("rows").replaceChildren();
+  $("models").replaceChildren();
+  c.models.forEach((m,i)=>{
+    const label=document.createElement("label"), box=document.createElement("input"), val=document.createElement("strong");
+    val.id="value"+i;
+    box.type="checkbox"; box.checked=selected.has(m.id);
+    box.id="model"+i;label.htmlFor=box.id;
+    label.style.setProperty("--series",seriesColor(m));
+    box.onchange=()=>{
+      if (box.checked) selected.add(m.id);
+      else if (c.models.some(n=>n.id!==m.id && selected.has(n.id))) selected.delete(m.id);
+      else box.checked=true;
+      draw();
+    };
+    label.append(box,document.createTextNode(m.label),val);
+    $("models").append(label);
+  });
+  draw();
+}
+choice.onchange=changeCondition;
+$("sort").onchange=renderTable;
+step.oninput=draw;
+svg.onpointerdown=event=>{
+  const ratio=(event.clientX-svg.getBoundingClientRect().left-48)/Math.max(1,svg.clientWidth-64);
+  step.value=1+Math.round(Math.max(0,Math.min(1,ratio))*(current().horizon-1));
+  draw();
+};
+changeCondition();
+new ResizeObserver(draw).observe(svg);
+</script>
+</html>

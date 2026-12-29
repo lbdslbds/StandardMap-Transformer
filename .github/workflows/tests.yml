@@ -1,0 +1,73 @@
+name: Python tests
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+env:
+  MPLBACKEND: Agg
+
+jobs:
+  transformer:
+    name: Original Transformer (CPU)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install the original dependencies with the matching CPU build
+        run: |
+          sed 's/+cu126$/+cpu/' requirements.txt > "$RUNNER_TEMP/requirements-cpu.txt"
+          python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu -r "$RUNNER_TEMP/requirements-cpu.txt"
+          python -m pip check
+      - name: Exercise the original Transformer and phase plot
+        run: |
+          python - <<'PY'
+          import numpy as np
+          import standard_map_transformer as sm
+
+          data = sm.generate_standard_map_data(0.2, 2, 8, seed=42)
+          x, y = sm.prepare_data(data, 4)
+          assert x.shape == (8, 4, 2) and y.shape == (8, 2)
+          model = sm.TransformerModel(2, 16, 2, 1, 32)
+          future = sm.predict_future_trajectory(model, x[0], 3, "cpu", 4)
+          assert future.shape == (3, 2) and np.isfinite(future).all()
+          PY
+          python visualize_standard_map.py
+
+  cpu:
+    name: Research (Python ${{ matrix.python }})
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.13", "3.14", "3.15"]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: research
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: research/requirements.txt
+      - name: Install CPU PyTorch and the package
+        run: |
+          python -m pip install "Jinja2>=3.1.6"
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "$(grep '^torch==' requirements.txt)"
+          python -m pip install .
+          python -m pip check
+      - name: Unit and integration tests
+        run: python -m unittest discover -s tests -v
+      - name: Recompute statistics from the published seed tables
+        run: python -m scripts.verify_results
+      - name: Exercise installed CLI and headless plots
+        run: |
+          standardmap --models all --device cpu --epochs 1 --steps 16 --trajectories 8 --test-trajectories 4 --window 4 --horizon 8 --layers 1 --hidden 16 --output-dir results/smoke
+          test -s results/smoke/report.html
+          python visualize_standard_map.py --steps 50 --output results/phase.png
