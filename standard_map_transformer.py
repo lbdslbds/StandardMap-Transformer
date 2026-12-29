@@ -11,7 +11,9 @@ from scipy.stats import pearsonr
 import time
 import gc # For garbage collection
 import multiprocessing # Import multiprocessing
-import os # To check OS for DataLoader settings (optional)
+
+from research.standard_map.data import prepare_data, simulate
+from research.standard_map.evaluation import predict_future_trajectory
 
 # Try importing tqdm for progress bars
 try:
@@ -50,50 +52,9 @@ def generate_standard_map_data(K, num_trajectories=2000, steps_per_traj=150, see
     if seed is not None:
         np.random.seed(seed) # Set seed for reproducibility if provided
 
-    data = []
-    # Use tqdm for progress bar
-    data_iterator = tqdm(range(num_trajectories), desc=f"Generating {num_trajectories} trajectories (seed={seed})", disable=not TQDM_AVAILABLE)
-    for _ in data_iterator:
-        # Initialize action (I) and angle (theta) randomly
-        I = np.random.uniform(0, 2 * np.pi)
-        theta = np.random.uniform(0, 2 * np.pi)
-        trajectory = []
-        for _ in range(steps_per_traj):
-            # Standard Map equations
-            I_new = (I + K * np.sin(theta)) % (2 * np.pi)
-            theta_new = (theta + I_new) % (2 * np.pi)
-            trajectory.append([I_new, theta_new])
-            I, theta = I_new, theta_new
-        data.append(trajectory)
-    return np.array(data)
-
-# --- 3. Data Preparation Function ---
-def prepare_data(data, n_steps):
-    """
-    Prepares time series data for supervised learning by creating sequences.
-
-    Args:
-        data (np.ndarray): Input data of shape (num_trajectories, steps_per_traj, features).
-        n_steps (int): The number of time steps to use as input features.
-
-    Returns:
-        tuple: A tuple containing:
-            - np.ndarray: Input sequences (X) of shape (num_samples, n_steps, features).
-            - np.ndarray: Target values (y) of shape (num_samples, features).
-    """
-    X, y = [], []
-    # Use tqdm for progress bar
-    prep_iterator = tqdm(data, desc="Preparing data sequences", disable=not TQDM_AVAILABLE)
-    for traj in prep_iterator:
-        # Slide a window of size n_steps across each trajectory
-        for i in range(len(traj) - n_steps):
-            X.append(traj[i:i + n_steps]) # Input sequence
-            y.append(traj[i + n_steps])   # Target (next step)
-    if not X: # Handle case where no sequences are generated
-        print("Warning: No sequences generated during data preparation.")
-        features = data.shape[2] if data.ndim == 3 and data.shape[2] > 0 else 1
-        return np.empty((0, n_steps, features)), np.empty((0, features))
-    return np.array(X), np.array(y)
+    # Keep the original global RNG stream for subsequent plot and evaluation samples.
+    initial = np.random.uniform(0, 2 * np.pi, size=(num_trajectories, 2))
+    return simulate(initial, K, steps_per_traj)[:, 1:]
 
 
 # --- 4. Transformer Model Definition ---
@@ -199,40 +160,6 @@ def train_model(model, train_loader, val_loader, criterion, optimizer, scheduler
     total_training_time = time.time() - start_time
     print(f"\nTraining finished in {total_training_time:.2f} seconds.")
     return train_losses, val_losses
-
-# --- 8. Prediction Function ---
-def predict_future_trajectory(model, initial_sequence, steps_to_predict, device, n_steps_input):
-    """
-    Predicts future steps of a trajectory using the trained model autoregressively.
-
-    Args:
-        model: The trained PyTorch model.
-        initial_sequence (np.ndarray): The starting sequence of shape (n_steps, features).
-        steps_to_predict (int): The number of future steps to predict.
-        device: Device model is on.
-        n_steps_input (int): Number of input steps model expects.
-
-    Returns:
-        np.ndarray: The predicted trajectory steps (excluding initial sequence),
-                    shape (steps_to_predict, features).
-    """
-    model.eval()
-    current_sequence = initial_sequence.copy()
-    predicted_steps = []
-
-    with torch.no_grad():
-        # Add tqdm for prediction progress
-        pred_iterator = tqdm(range(steps_to_predict), desc="Predicting future", leave=False, disable=not TQDM_AVAILABLE)
-        for _ in pred_iterator:
-            input_for_pred = current_sequence[-n_steps_input:]
-            input_tensor = torch.FloatTensor(input_for_pred).unsqueeze(0).to(device)
-            next_step_pred = model(input_tensor).cpu().numpy().squeeze(axis=0)
-            predicted_steps.append(next_step_pred)
-            # Append prediction reshaped correctly
-            current_sequence = np.vstack([current_sequence, next_step_pred.reshape(1, -1)])
-
-    return np.array(predicted_steps)
-
 
 # =============================================================================
 # Main Execution Block

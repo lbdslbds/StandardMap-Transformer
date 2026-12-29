@@ -6,7 +6,10 @@ from pathlib import Path
 
 import numpy as np
 
-from standard_map.data import simulate
+if __package__:  # Imported by the root entry point.
+    from .standard_map.data import simulate
+else:  # Standalone research directory or installed top-level module.
+    from standard_map.data import simulate
 
 
 def standard_map_optimized(I0, theta0, K, steps):

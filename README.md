@@ -7,7 +7,9 @@
 | 训练一个 Transformer，查看训练曲线、相空间和预测轨迹 | [原版安装与运行](#安装) · [示例图](#结果展示) | 仓库根目录 |
 | 比较 12 种预测方法，复算实验结果或查看离线报告 | [多模型研究](research/README.md) · [快速开始](research/README.md#快速开始) · [复算方法](research/docs/reproduce.md) | `research/` |
 
-两套实验各有自己的 `standard_map_transformer.py` 和 `requirements.txt`，请在对应目录使用独立的 Python 环境。原版直接输入 `(I, θ)`，按滑动窗口随机划分训练集和验证集。研究项目用正余弦表示周期状态，按整条轨迹划分数据。两套实验的误差定义也有差异，分数不能直接比较。
+两套实验各有自己的训练入口和 `requirements.txt`，请在对应目录使用独立的 Python 环境。原版直接输入 `(I, θ)`，随机划分滑动窗口，使用最后一轮的模型。研究项目用正余弦表示周期状态，按整条轨迹划分数据，并根据验证集选择权重。两套实验的误差定义也有差异，分数不能直接比较。
+
+模拟、分窗、递推预测和相空间绘图共用一套实现。请保留完整仓库目录。运行原版只需安装根目录的依赖。需要最初的单文件脚本时，可下载 [v0.0.1](https://github.com/lbdslbds/StandardMap-Transformer/tree/v0.0.1)。
 
 ## 项目概述
 
@@ -39,7 +41,11 @@ python standard_map_transformer.py
 
 脚本会生成训练数据，训练 Transformer，评估预测误差并显示图表。
 
-只想查看标准映射的相空间时，运行 `python visualize_standard_map.py` 即可，无需训练模型。
+只想查看相空间时，运行 `python visualize_standard_map.py` 即可。也可以指定参数并把图保存到文件，无需训练模型。
+
+```bash
+python visualize_standard_map.py --k 1.5 --steps 1000 --trajectories 10 --output results/phase.png
+```
 
 ## 主要参数配置
 
@@ -64,8 +70,8 @@ BATCH_SIZE = 128    # 批量大小
 
 ## 项目结构
 
-- [standard_map_transformer.py](standard_map_transformer.py) 包含原版的数据生成、模型定义、训练和评估代码。
-- [visualize_standard_map.py](visualize_standard_map.py) 独立绘制相空间轨迹。
+- [standard_map_transformer.py](standard_map_transformer.py) 保留原版的随机采样、模型、训练和评估流程，复用[轨迹模拟与分窗](research/standard_map/data.py)和[递推预测](research/standard_map/evaluation.py)。
+- [visualize_standard_map.py](visualize_standard_map.py) 从根目录调用[共用绘图脚本](research/visualize_standard_map.py)。
 - [requirements.txt](requirements.txt) 列出原版的依赖及其版本。
 - [research/](research/README.md) 包含多模型实验的代码、依赖、数据、测试和研究报告。
 

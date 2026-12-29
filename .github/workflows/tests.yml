@@ -26,18 +26,9 @@ jobs:
           python -m pip check
       - name: Exercise the original Transformer and phase plot
         run: |
-          python - <<'PY'
-          import numpy as np
-          import standard_map_transformer as sm
-
-          data = sm.generate_standard_map_data(0.2, 2, 8, seed=42)
-          x, y = sm.prepare_data(data, 4)
-          assert x.shape == (8, 4, 2) and y.shape == (8, 2)
-          model = sm.TransformerModel(2, 16, 2, 1, 32)
-          future = sm.predict_future_trajectory(model, x[0], 3, "cpu", 4)
-          assert future.shape == (3, 2) and np.isfinite(future).all()
-          PY
-          python visualize_standard_map.py
+          python -m unittest discover -s tests -v
+          python visualize_standard_map.py --steps 50 --output results/phase.png
+          test -s results/phase.png
 
   cpu:
     name: Research (Python ${{ matrix.python }})
