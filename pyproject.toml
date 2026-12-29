@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "standardmap-transformer"
+version = "0.2.0"
+description = "Forecast Chirikov standard map trajectories and compare time-series models."
+readme = "README.md"
+requires-python = ">=3.13"
+license = "MIT"
+dynamic = ["dependencies"]
+
+[project.scripts]
+standardmap = "standard_map.cli:main"
+
+[tool.setuptools]
+packages = ["standard_map"]
+py-modules = ["standard_map_transformer", "visualize_standard_map"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools.package-data]
+standard_map = ["report.html"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]

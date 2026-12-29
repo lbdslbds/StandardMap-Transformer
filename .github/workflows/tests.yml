@@ -1,0 +1,37 @@
+name: Python tests
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  cpu:
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.13", "3.14", "3.15"]
+    runs-on: ubuntu-latest
+    env:
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Install CPU PyTorch and the package
+        run: |
+          python -m pip install "Jinja2>=3.1.6"
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "$(grep '^torch==' requirements.txt)"
+          python -m pip install .
+          python -m pip check
+      - name: Unit and integration tests
+        run: python -m unittest discover -s tests -v
+      - name: Recompute statistics from the published seed tables
+        run: python -m scripts.verify_results
+      - name: Exercise installed CLI and headless plots
+        run: |
+          standardmap --models all --device cpu --epochs 1 --steps 16 --trajectories 8 --test-trajectories 4 --window 4 --horizon 8 --layers 1 --hidden 16 --output-dir results/smoke
+          test -s results/smoke/report.html
+          python visualize_standard_map.py --steps 50 --output results/phase.png

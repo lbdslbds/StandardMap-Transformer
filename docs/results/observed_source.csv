@@ -1,0 +1,10 @@
+model,source_seeds,source_mean_rank,source_speed_rank,standard_map,fast
+cfc,12,6.666666666666667,8.0,0,0
+gru,12,5.0,5.666666666666667,0,0
+kan,12,6.0,2.0,0,1
+lstm,12,5.333333333333333,5.0,0,0
+ltc,12,9.0,9.0,0,0
+mingru,12,7.0,3.0,0,1
+mlp,12,1.0,1.0,1,1
+ssm,12,2.0,7.0,1,0
+transformer,12,3.0,4.333333333333333,1,0
